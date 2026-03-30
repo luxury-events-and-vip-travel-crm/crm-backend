@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+
+# Virtual envs
+.venv/
+venv/
+ENV/
+
+# Django
+*.log
+local_settings.py
+
+# Local env files
+.env
+
+# Media/static outputs
+media/
+staticfiles/
+
+# OS
+.DS_Store
+Thumbs.db
