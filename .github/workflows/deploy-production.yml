@@ -1,0 +1,47 @@
+name: Deploy Backend (production)
+
+on:
+  push:
+    branches: [production]
+
+concurrency:
+  group: deploy-backend-production
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up doctl
+        uses: digitalocean/action-doctl@v2
+        with:
+          token: ${{ secrets.DIGITALOCEAN_TOKEN }}
+
+      - name: Log in to DigitalOcean Container Registry
+        run: doctl registry login
+
+      - name: Build and push backend image
+        env:
+          REGISTRY: registry.digitalocean.com/${{ secrets.DO_REGISTRY_NAME }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker build -t "$REGISTRY/crm-backend:$IMAGE_TAG" -f Dockerfile .
+          docker push "$REGISTRY/crm-backend:$IMAGE_TAG"
+
+      - name: Configure kubeconfig
+        env:
+          KUBE_CONFIG_B64: ${{ secrets.KUBE_CONFIG_B64 }}
+        run: |
+          mkdir -p $HOME/.kube
+          echo "$KUBE_CONFIG_B64" | base64 -d > $HOME/.kube/config
+
+      - name: Deploy backend (set image)
+        env:
+          REGISTRY: registry.digitalocean.com/${{ secrets.DO_REGISTRY_NAME }}
+          IMAGE_TAG: ${{ github.sha }}
+          K8S_NAMESPACE: ${{ secrets.K8S_NAMESPACE }}
+        run: |
+          kubectl -n "$K8S_NAMESPACE" set image deployment/backend backend="$REGISTRY/crm-backend:$IMAGE_TAG"
+          kubectl -n "$K8S_NAMESPACE" rollout status deployment/backend --timeout=300s
